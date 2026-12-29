@@ -1,6 +1,6 @@
 {
   "name": "dsh-lark-file-405",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Scoped local file GET workaround for the official DSH RC1 Lark connector",
   "repository": { "type": "git", "url": "git+https://github.com/badbye/dsh-lark-file-405.git" },

@@ -11,12 +11,13 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { parse } from 'yaml'
 const read = name => readFileSync(name,'utf8')
-const file = '离线 sample.pdf'
-const src = new URL(file, import.meta.url).href
+let file = '离线 sample.pdf'
+let src = new URL(file, import.meta.url).href
 const botId = 'lark:offline'
 const chat = { key: botId + '|oc_test', bot: botId, ref: {id:'oc_test',type:'group'}, source:'test' }
 const session = {key:'test', sessionId:'session', generation:0, chat:chat.key}
-const tables = {chats:[[chat.key,chat]],sessions:[[session.key,session]]}
+const quote = {key:botId+'|om_quote',chat,seq:1,content:h('message','sample'),text:'sample'}
+const tables = {messages:[[quote.key,{message:quote}]],chats:[[chat.key,chat]],sessions:[[session.key,session]]}
 const trace = [], apiCalls = []
 const root = new Context()
 const bundle = parse(read('node_modules/@deepseek-ai/dsh-im-bundle/cordis.patch.yml'))[0].insert
@@ -75,12 +76,17 @@ try {
       assert.equal(method,'POST')
       const path = new URL(url).pathname
       apiCalls.push(path)
+      if(path==='/im/v1/images'){
+        assert.equal(data.get('image_type'),'message')
+        assert.deepEqual(Buffer.from(await data.get('image').arrayBuffer()),readFileSync(file))
+        return Response.json({code:0,data:{image_key:'fake-image'}})
+      }
       if(path==='/im/v1/files'){
         assert.equal(data.get('file_name'),file)
-        assert.equal(await data.get('file').text(),read(file))
+        assert.deepEqual(Buffer.from(await data.get('file').arrayBuffer()),readFileSync(file))
         return Response.json({code:0,data:{file_key:'fake-key'}})
       }
-      assert.equal(path,'/im/v1/messages')
+      assert.ok(['/im/v1/messages','/im/v1/messages/om_quote/reply'].includes(path))
       return Response.json({code:0,data:{message_id:'fake-'+apiCalls.length}})
     }
   })
@@ -113,6 +119,21 @@ try {
   assert.deepEqual(apiCalls.splice(0),['/im/v1/files','/im/v1/messages'])
   assert.equal((await send(undefined,'replay')).status,'confirmed')
   assert.deepEqual(apiCalls,[])
+  const pdf=file
+  for(const ext of ['png','jpg','opus','mp4']){
+    file='sample.'+ext
+    src=new URL(file,import.meta.url).href
+    const image=ext==='png'||ext==='jpg'
+    for(const quoted of image?[false,true]:[false]){
+      assert.equal((await send({path:file,chat:chat.key,...(quoted?{quote:'1'}:{})})).status,'confirmed')
+      assert.deepEqual(trace.splice(0),[['GET',200]])
+      assert.deepEqual(apiCalls.splice(0),[image?'/im/v1/images':'/im/v1/files',
+        quoted?'/im/v1/messages/om_quote/reply':'/im/v1/messages'])
+    }
+  }
+  file=pdf
+  src=new URL(file,import.meta.url).href
+  console.log('PASS PNG/JPG with and without quote, Opus, MP4')
   revoke()
   revoke = grant(false)
   const denied = await send()
@@ -156,9 +177,17 @@ try {
   await assert.rejects(inside(readFile,{},'im_send'),refused)
   await assert.rejects(inside(readFile,{options:{session:'a',operationId:'other'}}),refused)
   await assert.rejects(inside(readFile,{content:h('message',h('file',{src:src+'.other'}))}),refused)
-  await assert.rejects(inside(readFile,{content:h('message',h('img',{src}))}),refused)
+  await assert.rejects(inside(readFile,{content:h('message',h('a',{src}))}),refused)
   await assert.rejects(inside(readFile,{final:false}),refused)
   assert.deepEqual(trace.splice(0),Array.from({length:6},()=>['get',405]))
+  const variants=['get','geT','gEt','gET','Get','GeT','GEt','GET']
+  for(const method of [...variants,'POST','head','get ','GETX','ＧＥＴ']){
+    const ok=variants.includes(method)
+    const response=await inside(()=>ctx.http(src,{method,signal,responseType:r=>r}))
+    assert.equal(response.status,ok?200:405,method)
+    assert.deepEqual(trace.splice(0),[[ok?'GET':method,response.status]])
+  }
+  console.log('PASS all eight ASCII GET spellings and non-GET controls')
   await inside(async()=>{
     await assert.rejects(createResourceFetcher(root)(src,signal),refused)
     assert.equal(await raw(src,'get'),405)

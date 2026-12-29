@@ -111,6 +111,9 @@ def main():
             paths.append(ROOT)
         (work / 'check.mjs').write_bytes((ROOT / 'test/check.mjs').read_bytes())
         (work / '离线 sample.pdf').write_bytes(b'%PDF-1.4\n%offline fixture\n%%EOF\n')
+        # The adapter routes by element type and forwards opaque bytes.
+        for ext in ('png', 'jpg', 'opus', 'mp4'):
+            (work / f'sample.{ext}').write_bytes(b'fixture\0' + ext.encode())
         print('DSH', version, 'verified', 'installed' if args.installed else
               'tarball' if args.tarball else 'source', flush=True)
         allow = [f'--allow-fs-read={p}' for p in [work, *paths]]

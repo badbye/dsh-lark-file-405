@@ -1,6 +1,6 @@
 # dsh-lark-file-405
 
-为 DeepSeek Harness **0.4.0-rc.1** 官方 IM Bundle 提供临时修复。用 `im_send_file` 向飞书或 Lark 发送本地普通文件时，如果读取 `file:` URL 因小写 `get` 返回 HTTP 405，插件会把这一次读取的方法改成 `GET`。
+为 DeepSeek Harness **0.4.0-rc.1** 官方 IM Bundle 提供临时修复。用 `im_send_file` 向飞书或 Lark 发送本地文件、图片、音频或视频时，如果读取 `file:` URL 因 GET 大小写不规范返回 HTTP 405，插件会把这一次读取的方法改成 `GET`。
 
 ## 判断是否适用
 
@@ -14,11 +14,11 @@
 
 ## 安装与启用
 
-从 [v0.1.0 Release](https://github.com/badbye/dsh-lark-file-405/releases/tag/v0.1.0) 获取安装包和校验文件。在空目录中执行以下命令。Linux 也可用 `sha256sum -c SHA256SUMS` 校验。
+从 [v0.2.0 Release](https://github.com/badbye/dsh-lark-file-405/releases/tag/v0.2.0) 获取安装包和校验文件。在空目录中执行以下命令。Linux 也可用 `sha256sum -c SHA256SUMS` 校验。
 
 ```sh
-base=https://github.com/badbye/dsh-lark-file-405/releases/download/v0.1.0
-pkg=dsh-lark-file-405-0.1.0.tgz
+base=https://github.com/badbye/dsh-lark-file-405/releases/download/v0.2.0
+pkg=dsh-lark-file-405-0.2.0.tgz
 curl -fLSsO "$base/$pkg"
 curl -fLSsO "$base/SHA256SUMS"
 shasum -a 256 -c SHA256SUMS
@@ -64,7 +64,7 @@ macOS Desktop 默认使用标准应用目录和当前用户的 desktop profile�
 
 ```sh
 python3 -B test/run.py
-python3 -B test/run.py --tarball dsh-lark-file-405-0.1.0.tgz
+python3 -B test/run.py --tarball dsh-lark-file-405-0.2.0.tgz
 python3 -B test/run.py --installed
 ```
 
@@ -81,14 +81,14 @@ python3 -B test/run.py --host-modules "$HOST_MODULES" \
 | 启用后 | GET 返回 200，文件名与内容一致，模拟上传和发送各 1 次 |
 | 隔离卸载后 | 恢复原始 405，模拟上传 0 次 |
 
-测试还覆盖只读聊天、路径拒绝、大小限制、策略拒绝、并发同 URL 读取、其他协议、操作重放及已经大写的请求。模拟成功仅验证本地处理链，不代表真实飞书授权或送达。
+测试还覆盖 PNG/JPG 带引用与不带引用、音视频、只读聊天、路径拒绝、大小限制、策略拒绝、并发同 URL 读取、其他协议、操作重放及已经大写的请求。模拟成功仅验证本地处理链，不代表真实飞书授权或送达。
 
 重新打包可运行 `npm pack --offline --ignore-scripts`。仓库中的测试和宿主依赖不会打入安装包。
 
 ## 作用范围和局限
 
-参考 [Cordis PR #365](https://github.com/cordiverse/cordis/pull/365)。RC1 中 IM Core 使用 `http.get`，HTTP 组件的文件处理器只接受大写 `GET`。插件通过 `AsyncLocalStorage` 关联 `tools/execute` 和 `im/publish`，检查会话、操作 ID、Lark 机器人和单个文件元素。在 IM 专用的 HTTP 隔离域内，仅对本次发布中与文件 URL 匹配的首次资源读取处理方法大小写。已是大写的请求保持原样。
+参考 [Cordis PR #365](https://github.com/cordiverse/cordis/pull/365)。RC1 中 IM Core 使用 `http.get`，HTTP 组件的文件处理器只接受大写 `GET`。插件通过 `AsyncLocalStorage` 关联 `tools/execute` 和 `im/publish`，检查会话、操作 ID、Lark 机器人和单个附件元素（`file`、`img`、`audio`、`video`）。在 IM 专用的 HTTP 隔离域内，仅对本次发布中与文件 URL 匹配的首次资源读取处理方法大小写。兼容 GET 的全部 8 种 ASCII 大小写组合，标准 `GET` 和其他方法保持原样。
 
 - 不自行读取文件、不改写路径、不接管全局 fetch，也不重试发送。原有聊天权限、路径约束和资源检查仍由宿主执行。
-- 不处理普通 Web 上传、跨工作区内联数据、图片、音视频、QQ 和第三方连接器，也无法解决平台权限、网络和服务端拒绝。
+- 不处理普通 Web 上传、跨工作区内联数据、QQ 和第三方连接器，也无法解决平台权限、网络和服务端拒绝。
 - 若另一个扩展在同一发布内抢先发起完全相同的资源读取，可能提前消耗这一次匹配。其他 DSH 版本的操作 ID 或事件结构可能不同。

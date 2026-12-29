@@ -28,7 +28,7 @@ export function apply(ctx) {
     const root = event.content
     const file = root?.children?.length === 1 && root.children[0]
     const src = file?.attrs?.src
-    if (root?.type !== 'message' || file?.type !== 'file' ||
+    if (root?.type !== 'message' || !['file', 'img', 'audio', 'video'].includes(file?.type) ||
         typeof src !== 'string' || !src.startsWith('file:///')) return skip(next)
 
     const publication = { src }
@@ -45,7 +45,7 @@ export function apply(ctx) {
     if (publication?.src && publication.src === url.href && url.protocol === 'file:' &&
         typeof config.responseType === 'function' && config.signal && init.body == null) {
       publication.src = undefined
-      if (init.method === 'get' && config.method === 'get') init.method = 'GET'
+      if (init.method !== 'GET' && /^get$/i.test(init.method) && /^get$/i.test(config.method)) init.method = 'GET'
     }
     return next()
   }, { prepend: true })
